@@ -7,7 +7,9 @@ from a real scan file you provide, replayed on every scan.
 
 ## Install
 
-    pip install caproto h5py numpy
+From the slacwire root:
+
+    pip install -e .[ioc]
 
 ## Run
 

@@ -30,6 +30,12 @@ name = "slacwire"
 readme = { file = "README.md", content-type = "text/markdown" }
 requires-python = ">=3.11"
 
+[project.optional-dependencies]
+ioc = [
+    "caproto",
+    "h5py",
+]
+
 [project.scripts]
 slacwire-kpi-report = "slacwire.registry.kpi_cli:main"
 slacwire-log-run = "slacwire.registry.log_run_cli:main"
