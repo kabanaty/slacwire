@@ -1,218 +1,161 @@
 {
+ "area": "LTUH",
  "bpms": {
-  "BPM25201": {
-   "control_name": "BPMS:LI25:201",
-   "z": 435.999
+  "BPMDL1": {
+   "control_name": "BPMS:LTUH:250",
+   "z": 1256.338
   },
-  "BPM25301": {
-   "control_name": "BPMS:LI25:301",
-   "z": 448.343
+  "BPMDL2": {
+   "control_name": "BPMS:LTUH:350",
+   "z": 1292.149
   },
-  "BPM25401": {
-   "control_name": "BPMS:LI25:401",
-   "z": 460.687
+  "BPMDL3": {
+   "control_name": "BPMS:LTUH:450",
+   "z": 1327.96
   },
-  "BPM25501": {
-   "control_name": "BPMS:LI25:501",
-   "z": 473.032
+  "BPMDL4": {
+   "control_name": "BPMS:LTUH:550",
+   "z": 1363.771
   },
-  "BPM25601": {
-   "control_name": "BPMS:LI25:601",
-   "z": 485.376
+  "BPME31": {
+   "control_name": "BPMS:LTUH:720",
+   "z": 1418.528
   },
-  "BPM25701": {
-   "control_name": "BPMS:LI25:701",
-   "z": 497.721
+  "BPME32": {
+   "control_name": "BPMS:LTUH:730",
+   "z": 1436.159
   },
-  "BPM25801": {
-   "control_name": "BPMS:LI25:801",
-   "z": 510.065
+  "BPME33": {
+   "control_name": "BPMS:LTUH:740",
+   "z": 1453.791
   },
-  "BPM25901": {
-   "control_name": "BPMS:LI25:901",
-   "z": 522.65
+  "BPME34": {
+   "control_name": "BPMS:LTUH:750",
+   "z": 1471.423
   },
-  "BPM26201": {
-   "control_name": "BPMS:LI26:201",
-   "z": 537.599
+  "BPME35": {
+   "control_name": "BPMS:LTUH:760",
+   "z": 1489.055
   },
-  "BPM26301": {
-   "control_name": "BPMS:LI26:301",
-   "z": 549.943
+  "BPME36": {
+   "control_name": "BPMS:LTUH:770",
+   "z": 1506.686
   },
-  "BPM26401": {
-   "control_name": "BPMS:LI26:401",
-   "z": 562.287
+  "BPMEM1": {
+   "control_name": "BPMS:LTUH:620",
+   "z": 1386.099
   },
-  "BPM26501": {
-   "control_name": "BPMS:LI26:501",
-   "z": 574.632
+  "BPMEM2": {
+   "control_name": "BPMS:LTUH:640",
+   "z": 1390.56
   },
-  "BPM26601": {
-   "control_name": "BPMS:LI26:601",
-   "z": 586.976
+  "BPMEM3": {
+   "control_name": "BPMS:LTUH:660",
+   "z": 1403.02
   },
-  "BPM26701": {
-   "control_name": "BPMS:LI26:701",
-   "z": 599.321
+  "BPMEM4": {
+   "control_name": "BPMS:LTUH:680",
+   "z": 1407.481
   },
-  "BPM26801": {
-   "control_name": "BPMS:LI26:801",
-   "z": 611.665
+  "BPMT12": {
+   "control_name": "BPMS:LTUH:290",
+   "z": 1274.243
   },
-  "BPM26901": {
-   "control_name": "BPMS:LI26:901",
-   "z": 624.25
+  "BPMT22": {
+   "control_name": "BPMS:LTUH:390",
+   "z": 1310.054
   },
-  "BPM27201": {
-   "control_name": "BPMS:LI27:201",
-   "z": 639.199
+  "BPMT32": {
+   "control_name": "BPMS:LTUH:490",
+   "z": 1345.866
   },
-  "BPM27301": {
-   "control_name": "BPMS:LI27:301",
-   "z": 651.543
+  "BPMT42": {
+   "control_name": "BPMS:LTUH:590",
+   "z": 1381.677
   },
-  "BPM27401": {
-   "control_name": "BPMS:LI27:401",
-   "z": 663.887
+  "BPMUM1": {
+   "control_name": "BPMS:LTUH:820",
+   "z": 1521.483
   },
-  "BPM27501": {
-   "control_name": "BPMS:LI27:501",
-   "z": 676.232
+  "BPMUM2": {
+   "control_name": "BPMS:LTUH:840",
+   "z": 1528.194
   },
-  "BPM27601": {
-   "control_name": "BPMS:LI27:601",
-   "z": 688.576
+  "BPMUM3": {
+   "control_name": "BPMS:LTUH:860",
+   "z": 1536.655
   },
-  "BPM27701": {
-   "control_name": "BPMS:LI27:701",
-   "z": 700.921
+  "BPMUM4": {
+   "control_name": "BPMS:LTUH:880",
+   "z": 1541.116
   },
-  "BPM27801": {
-   "control_name": "BPMS:LI27:801",
-   "z": 713.265
+  "BPMVB1": {
+   "control_name": "BPMS:LTUH:130",
+   "z": 1220.649
   },
-  "BPM27901": {
-   "control_name": "BPMS:LI27:901",
-   "z": 725.85
+  "BPMVB2": {
+   "control_name": "BPMS:LTUH:150",
+   "z": 1225.11
   },
-  "BPM28201": {
-   "control_name": "BPMS:LI28:201",
-   "z": 740.799
+  "BPMVB3": {
+   "control_name": "BPMS:LTUH:170",
+   "z": 1229.571
   },
-  "BPM28301": {
-   "control_name": "BPMS:LI28:301",
-   "z": 753.143
+  "BPMVM1": {
+   "control_name": "BPMS:LTUH:110",
+   "z": 1210.328
   },
-  "BPM28401": {
-   "control_name": "BPMS:LI28:401",
-   "z": 765.487
+  "BPMVM2": {
+   "control_name": "BPMS:LTUH:120",
+   "z": 1211.288
   },
-  "BPM28501": {
-   "control_name": "BPMS:LI28:501",
-   "z": 777.832
+  "BPMVM3": {
+   "control_name": "BPMS:LTUH:180",
+   "z": 1238.932
   },
-  "BPM28601": {
-   "control_name": "BPMS:LI28:601",
-   "z": 790.176
+  "BPMVM4": {
+   "control_name": "BPMS:LTUH:190",
+   "z": 1239.893
   },
-  "BPM28701": {
-   "control_name": "BPMS:LI28:701",
-   "z": 802.521
+  "RFB07": {
+   "control_name": "BPMS:LTUH:910",
+   "z": 1541.873
   },
-  "BPM28801": {
-   "control_name": "BPMS:LI28:801",
-   "z": 814.865
-  },
-  "BPM28901": {
-   "control_name": "BPMS:LI28:901",
-   "z": 827.45
-  },
-  "BPM29201": {
-   "control_name": "BPMS:LI29:201",
-   "z": 842.399
-  },
-  "BPM29301": {
-   "control_name": "BPMS:LI29:301",
-   "z": 854.743
-  },
-  "BPM29401": {
-   "control_name": "BPMS:LI29:401",
-   "z": 867.087
-  },
-  "BPM29501": {
-   "control_name": "BPMS:LI29:501",
-   "z": 879.432
-  },
-  "BPM29601": {
-   "control_name": "BPMS:LI29:601",
-   "z": 891.776
-  },
-  "BPM29701": {
-   "control_name": "BPMS:LI29:701",
-   "z": 904.121
-  },
-  "BPM29801": {
-   "control_name": "BPMS:LI29:801",
-   "z": 916.465
-  },
-  "BPM29901": {
-   "control_name": "BPMS:LI29:901",
-   "z": 929.129
-  },
-  "BPM30201": {
-   "control_name": "BPMS:LI30:201",
-   "z": 943.999
-  },
-  "BPM30301": {
-   "control_name": "BPMS:LI30:301",
-   "z": 956.343
-  },
-  "BPM30401": {
-   "control_name": "BPMS:LI30:401",
-   "z": 968.687
-  },
-  "BPM30501": {
-   "control_name": "BPMS:LI30:501",
-   "z": 981.032
-  },
-  "BPM30601": {
-   "control_name": "BPMS:LI30:601",
-   "z": 993.175
-  },
-  "BPM30701": {
-   "control_name": "BPMS:LI30:701",
-   "z": 1005.535
-  },
-  "BPM30801": {
-   "control_name": "BPMS:LI30:801",
-   "z": 1017.865
+  "RFB08": {
+   "control_name": "BPMS:LTUH:960",
+   "z": 1544.621
   }
  },
  "charge_toroids": [
-  "BPM27201"
+  "BPMVM4",
+  "BPME31"
  ],
- "default_detector": "PMT29150:LI29",
+ "default_detector": "PMT756:LTUH",
  "jitter_bpms": [
-  "BPM27201",
-  "BPM27301",
-  "BPM27401",
-  "BPM27501",
-  "BPM27601",
-  "BPM27701",
-  "BPM27801",
-  "BPM27901",
-  "BPM28201",
-  "BPM28301",
-  "BPM28401",
-  "BPM28501",
-  "BPM28601",
-  "BPM28701",
-  "BPM28801",
-  "BPM28901"
+  "BPMEM4",
+  "BPME31",
+  "BPME32",
+  "BPME33",
+  "BPME34",
+  "BPME35",
+  "BPME36",
+  "BPMUM1",
+  "BPMVM3",
+  "BPMVM4",
+  "BPMDL1",
+  "BPMT12",
+  "BPMBSYQ6",
+  "BPMBSYQA0",
+  "BPMVM1",
+  "BPMVM2",
+  "BPMDL4"
  ],
+ "lblms": {
+  "LBLM30A": "LBLM:LTUH:433:A",
+  "LBLM32A": "LBLM:LTUH:738:A"
+ },
  "pmts": {
-  "PMT29150": "PMT:LI29:150",
+  "PMT755": "PMT:LTUH:755",
   "PMT756": "PMT:LTUH:756",
   "PMT820": "PMT:LTUH:820"
  },
@@ -476,57 +419,47 @@
   "BPMS:UNDS:5190": "RFBSX51"
  },
  "tmitloss": {
-  "downstream": [
-   "BPM30501",
-   "BPM30601",
-   "BPM30701",
-   "BPM30801"
-  ],
-  "upstream": [
-   "BPM27301",
-   "BPM27401",
-   "BPM27501",
-   "BPM27601"
-  ]
+  "downstream": [],
+  "upstream": []
  },
- "wire": "WS28144",
- "wire_control_name": "WIRE:LI28:144",
+ "wire": "WS32",
+ "wire_control_name": "WIRE:LTUH:735",
  "wire_pvs": {
-  "abort_scan": "WIRE:LI28:144:MOTR.STOP",
-  "beam_rate": "WIRE:LI28:144:BEAMRATE",
-  "enabled": "WIRE:LI28:144:MOTR_ENABLED_STS",
-  "homed": "WIRE:LI28:144:MOTR_HOMED_STS",
-  "initialize": "WIRE:LI28:144:MOTR_INIT",
-  "initialize_status": "WIRE:LI28:144:MOTR_INIT_STS",
-  "install_angle": "WIRE:LI28:144:INSTALLANGLE",
-  "motor": "WIRE:LI28:144:MOTR",
-  "motor_rbv": "WIRE:LI28:144:MOTR.RBV",
-  "mps_speed": "WIRE:LI28:144:MPSSPEED",
-  "on_status": "WIRE:LI28:144:MOTR_ON_STS",
-  "retract": "WIRE:LI28:144:MOTR_RETRACT",
-  "scan_pulses": "WIRE:LI28:144:SCANPULSES",
-  "scan_status": "WIRE:LI28:144:SCANSTAT",
-  "speed": "WIRE:LI28:144:MOTR.VELO",
-  "speed_max": "WIRE:LI28:144:MOTR.VMAX",
-  "speed_min": "WIRE:LI28:144:MOTR.VBAS",
-  "start_scan": "WIRE:LI28:144:STARTSCAN",
-  "temperature": "WIRE:LI28:144:TEMP",
-  "timeout": "WIRE:LI28:144:MOTR_TIMEOUTEN",
-  "torque_enable": "WIRE:LI28:144:MOTR_SWITCH_ON_CMD",
-  "u_size": "WIRE:LI28:144:UWIRESIZE",
-  "u_speed_calc": "WIRE:LI28:144:WIREUSPEED_CALC",
-  "u_wire_inner": "WIRE:LI28:144:UWIREINNER",
-  "u_wire_outer": "WIRE:LI28:144:UWIREOUTER",
-  "use_u_wire": "WIRE:LI28:144:USEUWIRE",
-  "use_x_wire": "WIRE:LI28:144:USEXWIRE",
-  "use_y_wire": "WIRE:LI28:144:USEYWIRE",
-  "x_size": "WIRE:LI28:144:XWIRESIZE",
-  "x_speed_calc": "WIRE:LI28:144:WIREXSPEED_CALC",
-  "x_wire_inner": "WIRE:LI28:144:XWIREINNER",
-  "x_wire_outer": "WIRE:LI28:144:XWIREOUTER",
-  "y_size": "WIRE:LI28:144:YWIRESIZE",
-  "y_speed_calc": "WIRE:LI28:144:WIREYSPEED_CALC",
-  "y_wire_inner": "WIRE:LI28:144:YWIREINNER",
-  "y_wire_outer": "WIRE:LI28:144:YWIREOUTER"
+  "abort_scan": "WIRE:LTUH:735:MOTR.STOP",
+  "beam_rate": "WIRE:LTUH:735:BEAMRATE",
+  "enabled": "WIRE:LTUH:735:MOTR_ENABLED_STS",
+  "homed": "WIRE:LTUH:735:MOTR_HOMED_STS",
+  "initialize": "WIRE:LTUH:735:MOTR_INIT",
+  "initialize_status": "WIRE:LTUH:735:MOTR_INIT_STS",
+  "install_angle": "WIRE:LTUH:735:INSTALLANGLE",
+  "motor": "WIRE:LTUH:735:MOTR",
+  "motor_rbv": "WIRE:LTUH:735:MOTR.RBV",
+  "mps_speed": "WIRE:LTUH:735:MPSSPEED",
+  "on_status": "WIRE:LTUH:735:MOTR_ON_STS",
+  "retract": "WIRE:LTUH:735:MOTR_RETRACT",
+  "scan_pulses": "WIRE:LTUH:735:SCANPULSES",
+  "scan_status": "WIRE:LTUH:735:SCANSTAT",
+  "speed": "WIRE:LTUH:735:MOTR.VELO",
+  "speed_max": "WIRE:LTUH:735:MOTR.VMAX",
+  "speed_min": "WIRE:LTUH:735:MOTR.VBAS",
+  "start_scan": "WIRE:LTUH:735:STARTSCAN",
+  "temperature": "WIRE:LTUH:735:TEMP",
+  "timeout": "WIRE:LTUH:735:MOTR_TIMEOUTEN",
+  "torque_enable": "WIRE:LTUH:735:MOTR_SWITCH_ON_CMD",
+  "u_size": "WIRE:LTUH:735:UWIRESIZE",
+  "u_speed_calc": "WIRE:LTUH:735:WIREUSPEED_CALC",
+  "u_wire_inner": "WIRE:LTUH:735:UWIREINNER",
+  "u_wire_outer": "WIRE:LTUH:735:UWIREOUTER",
+  "use_u_wire": "WIRE:LTUH:735:USEUWIRE",
+  "use_x_wire": "WIRE:LTUH:735:USEXWIRE",
+  "use_y_wire": "WIRE:LTUH:735:USEYWIRE",
+  "x_size": "WIRE:LTUH:735:XWIRESIZE",
+  "x_speed_calc": "WIRE:LTUH:735:WIREXSPEED_CALC",
+  "x_wire_inner": "WIRE:LTUH:735:XWIREINNER",
+  "x_wire_outer": "WIRE:LTUH:735:XWIREOUTER",
+  "y_size": "WIRE:LTUH:735:YWIRESIZE",
+  "y_speed_calc": "WIRE:LTUH:735:WIREYSPEED_CALC",
+  "y_wire_inner": "WIRE:LTUH:735:YWIREINNER",
+  "y_wire_outer": "WIRE:LTUH:735:YWIREOUTER"
  }
 }

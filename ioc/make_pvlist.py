@@ -1,9 +1,13 @@
 #!/usr/bin/env python
-"""Write pvlist.json: every PV the IOC serves, resolved from slac-db.
+"""Write pvlist-<WIRE>.json: every PV the IOC serves for one wire, resolved from slac-db.
 
-Needs slac-db and slac-devices importable. wire_ioc.py reads pvlist.json from
-its own directory.
+Needs slac-db and slac-devices importable. wire_ioc.py --wire WIRE reads
+pvlist-<WIRE>.json from its own directory.
+
+    python make_pvlist.py              # WS28144
+    python make_pvlist.py --wire WS32  # an LTUH wire, downstream of BYKIK
 """
+import argparse
 import importlib.resources
 import json
 import pathlib
@@ -17,8 +21,12 @@ _WIRE = "WS28144"
 
 
 def main():
-    d = _load("L3.yaml")
-    w = d["wires"][_WIRE]
+    a = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    a.add_argument("--wire", default=_WIRE, help=f"slac-db wire name (default {_WIRE})")
+    wire = a.parse_args().wire
+    w = _find_wire(wire)
+    m = w["metadata"]
+    d = _load(f"{m['area']}.yaml")
     bpms = {
         k: {
             "control_name": v["controls_information"]["control_name"],
@@ -26,13 +34,7 @@ def main():
         }
         for k, v in d["bpms"].items()
     }
-    pmts = {}
-    for f in ("LI29.yaml", "LTUH.yaml"):
-        for k, v in _load(f)["pmts"].items():
-            if k in w["metadata"]["detectors"] or any(
-                x.startswith(k + ":") for x in w["metadata"]["detectors"]
-            ):
-                pmts[k] = v["controls_information"]["control_name"]
+    lblms, pmts = _detectors(_cu(m["detectors"]))
     # TMITLoss reads TMITHST from every BPM on the beampath, in every area; serve HXR and SXR.
     # POSIT: same iteration as slac_measurements.tmit_loss._get_bpm_data, whose
     # area collections include BPMs that are not on the CU_SXR beampath.
@@ -46,20 +48,58 @@ def main():
         for k, v in a.bpm_collection.bpms.items()
     }
     r = {
-        "wire": _WIRE,
+        "area": m["area"],
+        "wire": wire,
         "wire_pvs": w["controls_information"]["PVs"],
         "wire_control_name": w["controls_information"]["control_name"],
         "bpms": bpms,
+        "lblms": lblms,
         "pmts": pmts,
         "tmit_bpms": tmit,
-        "tmitloss": w["metadata"]["tmitloss"],
-        "jitter_bpms": w["metadata"]["jitter_bpms"],
-        "charge_toroids": w["metadata"]["charge_toroids"],
-        "default_detector": w["metadata"]["default_detector"],
+        "tmitloss": m.get("tmitloss") or {"downstream": [], "upstream": []},
+        "jitter_bpms": m["jitter_bpms"],
+        "charge_toroids": m["charge_toroids"],
+        "default_detector": _cu(m["default_detector"]),
     }
-    p = pathlib.Path(__file__).with_name("pvlist.json")
+    p = pathlib.Path(__file__).with_name(f"pvlist-{wire}.json")
     p.write_text(json.dumps(r, indent=1, sort_keys=True))
-    sys.stdout.write(f"{p}: {len(r['wire_pvs'])} wire pvs, {len(bpms)} bpms, {len(tmit)} tmit bpms, {len(pmts)} pmts\n")
+    sys.stdout.write(
+        f"{p}: {len(r['wire_pvs'])} wire pvs, {len(bpms)} bpms, {len(tmit)} tmit bpms,"
+        f" {len(pmts)} pmts, {len(lblms)} lblms\n"
+    )
+
+
+def _cu(v):
+    """CU entry of a metadata field that LTU wires split into {"CU": ..., "SC": ...}."""
+    return v["CU"] if isinstance(v, dict) else v
+
+
+def _detectors(names):
+    """Return ({lblm: control_name}, {pmt: control_name}) for "NAME:AREA" detector strings."""
+    lblms = {}
+    pmts = {}
+    for s in names:
+        name, area = s.split(":")
+        if name == "TMITLOSS":
+            continue
+        d = _load(f"{area}.yaml")
+        for kind, z in (("lblms", lblms), ("pmts", pmts)):
+            if name in d.get(kind, {}):
+                z[name] = d[kind][name]["controls_information"]["control_name"]
+                break
+        else:
+            # slac_measurements skips a detector slac-devices can't create.
+            sys.stdout.write(f"skipping detector {s}: not in {area}.yaml\n")
+    return lblms, pmts
+
+
+def _find_wire(name):
+    for p in sorted(_DB.iterdir()):
+        if p.name.endswith(".yaml"):
+            w = (yaml.safe_load(p.read_text()) or {}).get("wires", {})
+            if name in w:
+                return w[name]
+    raise ValueError(f"wire {name} not found in {_DB}")
 
 
 def _load(name):

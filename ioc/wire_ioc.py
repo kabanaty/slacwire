@@ -1,16 +1,32 @@
 #!/usr/bin/env python
-"""Soft IOC that mimics what slacwire needs to run a WS28144 OTF scan.
+"""Soft IOC that mimics what slacwire needs to run an OTF or step wire scan.
 
+Serves one wire (--wire, default WS28144; pvlist-<WIRE>.json lists its PVs).
 Serves, under the real PV names:
-  * WIRE:LI28:144:*      the wire's control PVs (state machine below)
+  * WIRE:<area>:<unit>:* the wire's control PVs (state machine below)
   * EDEF:SYS0:<1-11>:*   EDEF reservation, config, start, count, free
   * IOC:IN20:EV01:EDEF*  EDEF reserve request / available count
   * PNBN:SYS0:<1-140>:*  mask names / bit positions (read by EDEF config)
-  * <pv>HST<1-11>        waveform buffers: wire POSN, PMT QDCRAW, BPM X/Y/TMIT
+  * <pv>HST<1-11>        waveform buffers: wire POSN, PMT QDCRAW, LBLM FAST, BPM X/Y/TMIT
+  * IOC:BSY0:MP01:BYKIK_RATE, BYKIKS_RATE  BYKIK kicker rates (--bykik-rate, caput)
+
+BYKIK: shots are 120 Hz. For a wire in LTUH (BYKIK) or LTUS (BYKIKS), only
+every (120 / rate)th shot gets past the BSY; the rest read as no beam (PMT and
+LBLM at their median, BPM X/Y/TMIT 0). An EDEF records every shot, or, when its
+INCLUSION words set a RATE_MPS_*_<n>HZ bit, only every (120 / n)th shot. The wire
+sweeps at its 120 Hz pace however fast the EDEF records, so a buffer sized for
+the wrong rate ends before or after the sweep does.
+
+Step scans: a put to MOTR ramps MOTR.RBV to it at MOTR.VELO (times --speed). A
+buffer started without STARTSCAN records the live MOTR.RBV, and each PMT/LBLM
+sample is the source file's signal at that position, so the profile is the one
+the wire actually passed through.
 
 Data sources, in order of authority:
   * waveforms (wire POSN, PMT QDCRAW, 16 BPM X/Y) replay a real scan file
-    (--h5); TMIT is synthesized so TMITLOSS reproduces the file's TMITLOSS
+    (--h5); TMIT is synthesized so TMITLOSS reproduces the file's TMITLOSS.
+    When --wire is not the file's wire, every PMT and LBLM replays the file's
+    default detector.
   * static PV values come from a JSON file (--values) of the form
     {"static": {"<pv>": <value>, ...}} if given, else the defaults below
 The EPICS archiver does not store the *HST* or EDEF PVs, so those can't come
@@ -37,6 +53,10 @@ Assumptions not confirmed against the real IOC (marked ASSUMED in code):
   * the wire starts moving when the EDEF is started (CTRL=1) after STARTSCAN
   * SCANSTAT is -1 idle (as archived) and 1 while scanning
   * the lowest free EDEF slot is assigned, like the real reservation
+  * the source file was taken with SCANPULSES=350, so a sweep lasts
+    len(file) * SCANPULSES / 350 shots
+  * RATE_MPS_* shots line up with the shots BYKIK lets through
+  * a step move starts at MOTR.VELO with no acceleration ramp
 """
 import argparse
 import asyncio
@@ -52,6 +72,13 @@ import h5py
 import numpy as np
 
 _BEAMCODE_DEFAULT = 2
+# Choices of the real IOC:BSY0:MP01:BYKIK*_RATE enum that slac_timing.masks maps.
+_BYKIK_RATES = ("0 Hz", "1 Hz", "10 Hz", "30 Hz", "60 Hz", "120 Hz")
+# Areas downstream of each kicker, as in slac_timing.masks.
+_BYKIK_PVS = {
+    "LTUH": "IOC:BSY0:MP01:BYKIK_RATE",
+    "LTUS": "IOC:BSY0:MP01:BYKIKS_RATE",
+}
 _EDEF_SYSTEM = "IOC:IN20:EV01"
 _FAULTS = (
     "dead-detector",
@@ -84,9 +111,15 @@ _INT_ROLES = frozenset(
         "start_scan",
         "timeout",
         "torque_enable",
+        "u_wire_inner",
+        "u_wire_outer",
         "use_u_wire",
         "use_x_wire",
         "use_y_wire",
+        "x_wire_inner",
+        "x_wire_outer",
+        "y_wire_inner",
+        "y_wire_outer",
     )
 )
 _MAXN = 4000
@@ -95,17 +128,30 @@ _RATE_MASKS = ("01HZ", "10HZ", "30HZ", "60HZ")
 _NSLOTS = 11
 _PARKED = 4574.0
 _RATE_HZ = 120.0
+_SRC_SCAN_PULSES = 350  # ASSUMED: SCANPULSES of the --h5 source scan
 _STUCK_FAULTS = ("stall-midscan", "stuck-wire")
 _TICK_S = 0.05
 _TMIT_BASE = 1e9
 _USER = "slacwire-sim"
+_WIRE = "WS28144"
 
 
 class Sim:
     """All PV definitions and behavior; ``bind`` connects it to a running server."""
 
-    def __init__(self, h5_path, values_path, busy_slots, speed, fault=None):
-        self._pl = json.loads((_HERE / "pvlist.json").read_text())
+    def __init__(
+        self,
+        h5_path,
+        values_path,
+        busy_slots,
+        speed,
+        fault=None,
+        wire=_WIRE,
+        bykik_rate=_BYKIK_RATES[-1],
+    ):
+        self._pl = json.loads((_HERE / f"pvlist-{wire}.json").read_text())
+        self._bykik_init = bykik_rate
+        self._rate_bits = {}
         self._wire = self._pl["wire_control_name"]
         self._speed = speed
         self._static = _load_static(values_path)
@@ -155,8 +201,24 @@ class Sim:
         if meas > _MAXN:
             raise ValueError(f"MEASCNT={meas} exceeds waveform limit {_MAXN}")
         scanning = self._armed
-        data = self._waveforms(meas)
-        pos = data[f"{self._wire}:POSN"]
+        record_hz = self._record_hz(n)
+        beam_hz = self._beam_hz()
+        rbv = f"{self._wire}:MOTR.RBV"
+        # 120 Hz shot that each sample records.
+        shots = (np.arange(meas) * (_RATE_HZ / record_hz)).astype(int)
+        beam = _has_beam(shots, beam_hz)
+        msg = f"slot {n}: recording {meas} points at {record_hz:g} Hz ({beam_hz:g} Hz of beam at the wire)"
+        if scanning:
+            # OTF: replay the source sweep; past its end the wire sits at its last position.
+            n_shots = self._sweep_shots()
+            sweep = self._waveforms(n_shots)
+            pos = sweep[f"{self._wire}:POSN"]
+            sys.stdout.write(f"{msg} over a {n_shots}-shot sweep\n")
+        else:
+            # Step (or idle): record wherever the wire is.
+            posn = np.empty(meas)
+            last = float(self._val(rbv))
+            sys.stdout.write(f"{msg} at the live wire position\n")
         await self._set(f"{p}:CNTMAX", meas)
         await self._set(f"{p}:CNT", 0)
         if scanning:
@@ -166,13 +228,24 @@ class Sim:
         limit = int(meas * 0.6) if self._fault == "edef-stall" else meas
         while i < limit:
             await asyncio.sleep(_TICK_S)
-            i = min(limit, int((time.monotonic() - t0) * _RATE_HZ * self._speed))
+            t = (time.monotonic() - t0) * self._speed
+            j = min(limit, int(t * record_hz))
+            if scanning:
+                k = min(int(t * _RATE_HZ), n_shots - 1)
+                await self._set(rbv, float(pos[k]))
+            elif j > i:
+                x = float(self._val(rbv))
+                posn[i:j] = np.linspace(last, x, j - i + 1)[1:]
+                last = x
+            i = j
             await self._set(f"{p}:CNT", i)
-            if scanning and i > 0:
-                await self._set(f"{self._wire}:MOTR.RBV", float(pos[i - 1]))
         if limit < meas:
             sys.stdout.write(f"slot {n}: FAULT edef-stall at {i} of {meas}\n")
             return
+        if scanning:
+            data = _record(sweep, np.minimum(shots, n_shots - 1), beam)
+        else:
+            data = _record(self._at_positions(posn), np.arange(meas), beam)
         for pv, a in data.items():
             if self._fault == "short-buffer":
                 a = a[: int(len(a) * 0.9)]
@@ -183,6 +256,16 @@ class Sim:
             await self._set(f"{self._wire}:SCANSTAT", -1)
             self._armed = False
         sys.stdout.write(f"slot {n}: acquired {meas} points, scanning={scanning}\n")
+        if scanning and shots[-1] < n_shots - 1:
+            sys.stdout.write(
+                f"slot {n}: buffer ended at shot {shots[-1]} of the"
+                f" {n_shots}-shot sweep; the rest of the sweep was not recorded\n"
+            )
+        if not beam.all():
+            sys.stdout.write(
+                f"slot {n}: {int((~beam).sum())} of {meas} points had no beam"
+                " (kicked by BYKIK)\n"
+            )
 
     def _add(self, name, value, put=None, **kw):
         self.specs[name] = {"value": value, "put": put, "kw": kw}
@@ -221,8 +304,16 @@ class Sim:
             n = names[i - 1] if i <= len(names) else f"MASK{i}"
             self._add(f"PNBN:SYS0:{i}:NAME", n)
             self._add(f"PNBN:SYS0:{i}:BITP", 31 + i)
-        for p in ("BYKIK", "BYKIKS"):
-            self._add(f"IOC:BSY0:MP01:{p}_RATE", "120 Hz")
+            if n.startswith("RATE_MPS_"):
+                self._rate_bits[n] = (31 + i, float(n[-4:-2]))
+        for pv in _BYKIK_PVS.values():
+            self._add(
+                pv,
+                self._bykik_init,
+                self._slot_put(pv, self._on_bykik),
+                dtype=caproto.ChannelType.ENUM,
+                enum_strings=_BYKIK_RATES,
+            )
 
     def _add_sim(self):
         # Write a fault name (see module docstring) to switch fault mode; "" or "none" clears it.
@@ -271,6 +362,7 @@ class Sim:
         h = {
             "abort_scan": self._on_stop,
             "initialize": self._on_init,
+            "motor": self._on_motor,
             "retract": self._on_retract,
             "start_scan": self._on_start_scan,
         }
@@ -295,13 +387,42 @@ class Sim:
                     self._fault_slots.append(n)
             await self._set_avail()
 
+    def _at_positions(self, posn):
+        """Per-sample waveforms for a wire that was at ``posn``: PMT/LBLM signals
+        are the source file's at that position, other buffers replay the file."""
+        src = self._waveforms(len(self._src["posn"]))
+        order = np.argsort(self._src["posn"])
+        xp = np.asarray(self._src["posn"], dtype=float)[order]
+        shots = np.arange(len(posn)) % len(xp)
+        z = {}
+        for pv, a in src.items():
+            if pv.endswith((":QDCRAW", ":FAST")):
+                z[pv] = np.interp(posn, xp, a[order])
+            else:
+                z[pv] = a[shots]
+        z[f"{self._wire}:POSN"] = posn
+        return z
+
+    def _beam_hz(self):
+        """Rate (Hz) of shots that reach the wire: the BYKIK rate downstream of BYKIK."""
+        pv = _BYKIK_PVS.get(self._pl.get("area"))
+        if pv is None:
+            return _RATE_HZ
+        return float(str(self._val(pv)).split()[0])
+
     def _buffer_pvs(self):
         r = [f"{self._wire}:POSN"]
         r += [f"{c}:QDCRAW" for c in self._pl["pmts"].values()]
+        r += [f"{c}:FAST" for c in self._pl.get("lblms", {}).values()]
         for b in self._pl["bpms"].values():
             r += [f"{b['control_name']}:{s}" for s in ("X", "Y")]
         r += [f"{c}:TMIT" for c in self._pl["tmit_bpms"]]
         return r
+
+    def _cancel(self, key):
+        t = self._tasks.pop(key, None)
+        if t:
+            t.cancel()
 
     def _chan(self, name):
         return self._pvdb[name]
@@ -316,6 +437,31 @@ class Sim:
                 await self._set(f"EDEF:SYS0:{n}:USERNAME", "")
         self._fault_slots = []
         await self._set_avail()
+
+    async def _move(self, target):
+        """Ramp MOTR.RBV to ``target`` at MOTR.VELO; stall-midscan stops halfway."""
+        rbv = f"{self._wire}:MOTR.RBV"
+        x0 = float(self._val(rbv))
+        if self._fault == "stall-midscan":
+            target = (x0 + target) / 2
+        d = target - x0
+        velo = abs(float(self._val(self._pl["wire_pvs"]["speed"])))
+        if d == 0 or velo == 0:
+            return
+        dur = abs(d) / (velo * self._speed)
+        sys.stdout.write(f"move {x0:g} -> {target:g} at {velo:g} um/s ({dur:.1f} s)\n")
+        t0 = time.monotonic()
+        f = 0.0
+        while f < 1:
+            await asyncio.sleep(_TICK_S)
+            f = min(1.0, (time.monotonic() - t0) / dur)
+            await self._set(rbv, x0 + d * f)
+
+    async def _on_bykik(self, pv, value):
+        # caproto stores an unknown enum string, unlike the real IOC; refuse it.
+        if value not in _BYKIK_RATES:
+            raise ValueError(f"{pv}: {value!r} is not one of {_BYKIK_RATES}")
+        sys.stdout.write(f"{pv}: {value}\n")
 
     async def _on_ctrl(self, n, value):
         t = self._tasks.pop(n, None)
@@ -344,6 +490,14 @@ class Sim:
     async def _on_meascnt(self, n, value):
         await self._set(f"EDEF:SYS0:{n}:CNTMAX", int(value))
 
+    async def _on_motor(self, value):
+        """Start a move of the wire to ``value`` at MOTR.VELO."""
+        self._cancel("move")
+        if self._fault == "stuck-wire":
+            sys.stdout.write(f"move to {float(value):g} ignored: FAULT wire is stuck\n")
+            return
+        self._tasks["move"] = asyncio.create_task(self._move(float(value)))
+
     async def _on_reserve(self, value):
         value = str(value)
         if not value:
@@ -366,9 +520,8 @@ class Sim:
         if self._fault in _STUCK_FAULTS:
             sys.stdout.write("retract ignored: FAULT wire is stuck\n")
             return
-        t = self._tasks.pop("retract", None)
-        if t:
-            t.cancel()
+        self._cancel("move")
+        self._cancel("retract")
         self._tasks["retract"] = asyncio.create_task(self._retract())
         sys.stdout.write("retract\n")
 
@@ -379,12 +532,22 @@ class Sim:
 
     async def _on_stop(self, value):
         if int(value) == 1:
-            for n in [n for n in self._tasks if n != "retract"]:
+            self._cancel("move")
+            for n in [n for n in self._tasks if isinstance(n, int)]:
                 await self._on_ctrl(n, 0)
                 await self._set(f"EDEF:SYS0:{n}:CTRL", 0)
             self._armed = False
             await self._set(f"{self._wire}:SCANSTAT", -1)
             sys.stdout.write("abort\n")
+
+    def _record_hz(self, n):
+        """Rate (Hz) EDEF slot n records at: the lowest RATE_MPS_* bit in its INCLUSION words."""
+        r = _RATE_HZ
+        for b, hz in self._rate_bits.values():
+            w, bit = divmod(b, 32)
+            if int(self._val(f"EDEF:SYS0:{n}:INCLUSION{w}")) & (1 << bit):
+                r = min(r, hz)
+        return r
 
     async def _retract(self):
         rbv = f"{self._wire}:MOTR.RBV"
@@ -411,6 +574,11 @@ class Sim:
 
         return f
 
+    def _sweep_shots(self):
+        """Length of the OTF sweep in 120 Hz shots, paced by SCANPULSES."""
+        pulses = int(self._val(self._pl["wire_pvs"]["scan_pulses"]))
+        return max(1, round(len(self._src["posn"]) * pulses / _SRC_SCAN_PULSES))
+
     def _val(self, name):
         v = self._chan(name).value
         return v.decode() if isinstance(v, bytes) else v
@@ -419,8 +587,15 @@ class Sim:
         """Return {pv_without_HST: array(n)} for every buffer PV."""
         s = self._src
         z = {f"{self._wire}:POSN": _fit(s["posn"], n)}
+        same = s["wire"] == self._pl["wire"]
+
+        def _detector(k):
+            return s["pmt"][k] if same and k in s["pmt"] else s["pmt"][s["default"]]
+
         for k, c in self._pl["pmts"].items():
-            z[f"{c}:QDCRAW"] = _fit(s["pmt"][k], n)
+            z[f"{c}:QDCRAW"] = _fit(_detector(k), n)
+        for k, c in self._pl.get("lblms", {}).items():
+            z[f"{c}:FAST"] = _fit(_detector(k), n)
         rng = np.random.default_rng(1)
         loss = _fit(s["tmitloss"], n)
         common = 1 + 0.002 * rng.standard_normal(n)
@@ -470,6 +645,17 @@ def main():
         help="optional JSON of static PV values (default: archiver-values.json here)",
     )
     a.add_argument("--busy", default="1,2,3,4", help="EDEF slots held by 'other users'")
+    a.add_argument(
+        "--wire",
+        default=_WIRE,
+        help=f"wire to serve, from pvlist-<WIRE>.json (default {_WIRE})",
+    )
+    a.add_argument(
+        "--bykik-rate",
+        choices=_BYKIK_RATES,
+        default=_BYKIK_RATES[-1],
+        help="initial BYKIK and BYKIKS rate; affects LTUH/LTUS wires only",
+    )
     a.add_argument("--speed", type=float, default=1.0, help="run scans this much faster")
     a.add_argument(
         "--fault",
@@ -478,7 +664,15 @@ def main():
     )
     args = a.parse_args()
     busy = {int(x) for x in args.busy.split(",") if x}
-    sim = Sim(args.h5, args.values, busy, args.speed, args.fault)
+    sim = Sim(
+        args.h5,
+        args.values,
+        busy,
+        args.speed,
+        args.fault,
+        wire=args.wire,
+        bykik_rate=args.bykik_rate,
+    )
     asyncio.run(_serve(sim, args.fault))
 
 
@@ -490,7 +684,7 @@ class _Group(caproto.server.PVGroup):
             key = f"pv{i}"
             kw = dict(s["kw"])
             if isinstance(s["value"], str):
-                kw["dtype"] = caproto.ChannelType.STRING
+                kw.setdefault("dtype", caproto.ChannelType.STRING)
             p = caproto.server.pvproperty(value=s["value"], name=name, **kw)
             if s["put"]:
                 p = p.putter(_putter(s["put"]))
@@ -507,12 +701,25 @@ def _fit(a, n):
     return np.interp(np.linspace(0, len(a) - 1, n), np.arange(len(a)), a)
 
 
+def _has_beam(shots, beam_hz):
+    """Which 120 Hz shots get past BYKIK when it lets beam_hz through."""
+    if beam_hz >= _RATE_HZ:
+        return np.ones(len(shots), dtype=bool)
+    if beam_hz <= 0:
+        return np.zeros(len(shots), dtype=bool)
+    return shots % round(_RATE_HZ / beam_hz) == 0
+
+
 def _load_h5(path):
     with h5py.File(path, "r") as h:
         rd = h["collection_result/raw_data"]
+        m = h["collection_result/metadata"].attrs
         r = h["collection_result/metadata/scan_ranges"].attrs
+        w = str(m["wire_name"])
         return {
-            "posn": rd["WS28144"][()],
+            "wire": w,
+            "default": str(m["default_detector"]),
+            "posn": rd[w][()],
             "tmitloss": rd["TMITLOSS"][()],
             "pmt": {k: rd[k][()] for k in rd if k.startswith("PMT")},
             "bpm": {
@@ -540,6 +747,18 @@ def _putter(handler):
         return value if r is None else r
 
     return f
+
+
+def _record(sweep, shots, beam):
+    """Sample per-shot sweep waveforms at ``shots``; shots without beam read no signal."""
+    z = {}
+    for pv, a in sweep.items():
+        v = a[shots]
+        if not pv.endswith(":POSN"):
+            off = np.median(a) if pv.endswith((":QDCRAW", ":FAST")) else 0.0
+            v = np.where(beam, v, off)
+        z[pv] = v
+    return z
 
 
 async def _serve(sim, fault):
