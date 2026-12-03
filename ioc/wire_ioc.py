@@ -239,7 +239,7 @@ class Sim:
                 last = x
             i = j
             await self._set(f"{p}:CNT", i)
-        if limit < meas:
+        if limit < meas and self._fault == "edef-stall":
             sys.stdout.write(f"slot {n}: FAULT edef-stall at {i} of {meas}\n")
             return
         if scanning:
@@ -439,7 +439,13 @@ class Sim:
         await self._set_avail()
 
     async def _move(self, target):
-        """Ramp MOTR.RBV to ``target`` at MOTR.VELO; stall-midscan stops halfway."""
+        """Ramp MOTR.RBV to ``target`` at MOTR.VELO; stall-midscan stops halfway.
+
+        Writes MOTR.RBV every _TICK_S along the ramp, so clients that read or
+        monitor it (the arrival wait, the GUI's readback) see the wire travel as
+        a real motor's would. Used for MOTR puts (step scans); an OTF sweep sets
+        MOTR.RBV from the recording in _acquire().
+        """
         rbv = f"{self._wire}:MOTR.RBV"
         x0 = float(self._val(rbv))
         if self._fault == "stall-midscan":
@@ -575,7 +581,12 @@ class Sim:
         return f
 
     def _sweep_shots(self):
-        """Length of the OTF sweep in 120 Hz shots, paced by SCANPULSES."""
+        """Length of the OTF sweep in 120 Hz shots, paced by SCANPULSES.
+
+        The beam pulses that go by while the wire crosses its range, not the
+        buffer length: the buffer records MEASCNT points at the EDEF's rate
+        (_record_hz()), sampling the sweep at those shots.
+        """
         pulses = int(self._val(self._pl["wire_pvs"]["scan_pulses"]))
         return max(1, round(len(self._src["posn"]) * pulses / _SRC_SCAN_PULSES))
 
