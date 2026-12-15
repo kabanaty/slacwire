@@ -686,12 +686,20 @@ class WireScanSuiteGUI(Display):
             data = self._latest_result_for_wire(wire)
             if data is None:
                 print(f"ERROR:No data available for {wire}", flush=True)
+                print("READY", flush=True)
+                return
+            try:
+                data = self._result_for_selected_detector(wire, data)
+            except Exception as e:
+                safe_msg = str(e).replace("\n", " ")
+                print(f"ERROR:Reanalysis for {wire} failed: {safe_msg}", flush=True)
+                print("READY", flush=True)
+                return
+            path = self._save_data_to_file(data, f"Query_{wire}")
+            if path:
+                print(f"H5_PATH:{path}", flush=True)
             else:
-                path = self._save_data_to_file(data, f"Query_{wire}")
-                if path:
-                    print(f"H5_PATH:{path}", flush=True)
-                else:
-                    print(f"ERROR:Failed to save data for {wire}", flush=True)
+                print(f"ERROR:Failed to save data for {wire}", flush=True)
             print("READY", flush=True)
 
         elif cmd == "STATUS":
@@ -736,6 +744,35 @@ class WireScanSuiteGUI(Display):
 
         # Fall back to loaded results if no suite results
         return self.loaded_results.get(wire_name)
+
+    def _result_for_selected_detector(self, wire_name: str, data):
+        """Return data analyzed with the detector selected in the GUI.
+
+        The detector combo only applies to the wire currently shown, so
+        other wires are returned unchanged. Jitter/charge/fit settings of the
+        stored result are kept. The reanalyzed result replaces the stored one
+        (analyze() also rewrites the shared metadata.rms_detector).
+        """
+        if wire_name != self.measurement.wire or not hasattr(data, "reanalyze"):
+            return data
+        detector = self.measurement.detector
+        meta = data.collection_result.metadata
+        current = meta.rms_detector or meta.default_detector
+        if not detector or detector == current:
+            return data
+        new_data = data.reanalyze(
+            jitter_correction=data.jitter_corrected,
+            charge_normalization=data.charge_normalized,
+            charge_toroid=data.charge_toroid,
+            fitting_method=data.fitting_method,
+            rms_detector=detector,
+        )
+        if self.suite.results.get(wire_name):
+            self.suite.results[wire_name][-1] = new_data
+        elif wire_name in self.loaded_results:
+            self.loaded_results[wire_name] = new_data
+        self.dataChanged.emit()
+        return new_data
 
     def save_callback(self):
         wire = self.measurement.wire
