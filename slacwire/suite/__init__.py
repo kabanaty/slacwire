@@ -14,6 +14,7 @@ This sub-package composes WireScanSuite from separate concern modules:
 - _logbook: post scan results to the SLAC physics logbook
 - _beamsizes: beam size extraction for multi-device emittance
 - _preflight: pre-scan checks (wire speed limits)
+- _lblm_timing: LBLM timing-in (park a wire, scan the crate TPR's MSGDLY)
 """
 
 from __future__ import annotations
@@ -33,6 +34,7 @@ from slacwire._constants import (
 )
 from ._diagnostics import DiagnosticsMixin
 from ._jitter_compare import JitterCompareMixin
+from ._lblm_timing import LBLMTimingMixin
 from ._logbook import LogbookMixin
 from ._loader import LoaderMixin
 from ._motion import MotionTestMixin
@@ -42,7 +44,7 @@ from ._run import RunMixin
 
 
 @dataclass(repr=False)
-class WireScanSuite(LogbookMixin, JitterCompareMixin, CompareMixin, DiagnosticsMixin, MotionTestMixin, CollectMixin, RunMixin, PreflightMixin, LoaderMixin, BeamsizesMixin, ResultsMixin, WireScanSuiteBase):
+class WireScanSuite(LBLMTimingMixin, LogbookMixin, JitterCompareMixin, CompareMixin, DiagnosticsMixin, MotionTestMixin, CollectMixin, RunMixin, PreflightMixin, LoaderMixin, BeamsizesMixin, ResultsMixin, WireScanSuiteBase):
     """High-level orchestration layer for wire scanner beam profile measurements.
 
     Transforms low-level EPICS device controls (wire positioning, data collection,

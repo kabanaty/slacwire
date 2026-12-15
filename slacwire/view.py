@@ -360,6 +360,103 @@ class WireScanView:
             fig.show()
         return path
 
+    # LBLM timing colours: the view's series blue, plus a dark orange (best
+    # MSGDLY) and a dark gray (original MSGDLY, baseline). Checked for colour-
+    # vision-deficiency separation and >= 3:1 contrast on white.
+    _LBLM_SERIES = "#1f77b4"
+    _LBLM_BEST = "#d95f02"
+    _LBLM_REFERENCE = "#333333"
+
+    def render_lblm_timing(
+        self,
+        result,
+        plotdir: Path,
+        stamp: str,
+        show: bool = True,
+        save: bool = True,
+    ) -> Path | None:
+        """Render LBLM FAST against MSGDLY for the coarse and fine passes.
+
+        Args:
+            result: LBLMTimingResult from WireScanSuite.lblm_time_in.
+            plotdir: Directory to write PNG file into.
+            stamp: Timestamp string for filename.
+            show: If True, display the figure interactively.
+            save: If True, save PNG to plotdir.
+
+        Returns:
+            Path to saved PNG, or None if save is False.
+        """
+        fig = plt.figure(figsize=(8, 7))
+        passes = [("Coarse pass", result.coarse), ("Fine pass", result.fine)]
+        for row, (label, scan) in enumerate(passes, start=1):
+            ax = fig.add_subplot(2, 1, row)
+            self._draw_lblm_pass(ax, result, scan, label)
+        fig.suptitle(self._lblm_timing_title(result))
+        fig.tight_layout()
+
+        path = None
+        if save and plotdir is not None:
+            path = self.save_fig(
+                fig, f"LBLMTiming_{result.lblm}_{result.wire}", plotdir, stamp
+            )
+        if show:
+            fig.show()
+        return path
+
+    def _draw_lblm_pass(self, ax, result, scan, label: str) -> None:
+        """Draw one MSGDLY pass: FAST mean +/- std, baseline, original, best."""
+        ax.set_title(f"{label}: {result.lblm} FAST vs {result.tpr} MSGDLY")
+        ax.set_xlabel("MSGDLY (ns)")
+        ax.set_ylabel(f"{result.lblm} FAST")
+        if not scan.msgdly_ns:
+            message = "No signal found, so no fine pass" if result.coarse.msgdly_ns else "No scan data"
+            ax.text(
+                0.5, 0.5, message, transform=ax.transAxes,
+                ha="center", va="center", fontsize=12, color="gray",
+            )
+            return
+
+        x = np.asarray(scan.msgdly_ns, dtype=float)
+        mean = np.asarray(scan.fast_mean, dtype=float)
+        std = np.asarray(scan.fast_std, dtype=float)
+        ax.fill_between(x, mean - std, mean + std, color=self._LBLM_SERIES, alpha=0.2, linewidth=0)
+        ax.plot(x, mean, color=self._LBLM_SERIES, linewidth=1.5, marker="o", markersize=3, label="FAST mean ± std")
+
+        if result.baseline_mean is not None:
+            base, spread = result.baseline_mean, result.baseline_std or 0.0
+            ax.axhspan(base - spread, base + spread, color=self._LBLM_REFERENCE, alpha=0.12, linewidth=0)
+            ax.axhline(base, color=self._LBLM_REFERENCE, linewidth=1, linestyle=":", label="Wire-out baseline")
+        # Only inside the pass's range: a far-off original would squeeze the fine pass.
+        if result.original_msgdly_ns is not None and x.min() <= result.original_msgdly_ns <= x.max():
+            ax.axvline(
+                result.original_msgdly_ns, color=self._LBLM_REFERENCE, linewidth=1,
+                linestyle="--", label=f"Original {result.original_msgdly_ns:,.1f} ns",
+            )
+        if result.found and result.best_msgdly_ns is not None:
+            ax.axvline(
+                result.best_msgdly_ns, color=self._LBLM_BEST, linewidth=1.5,
+                label=f"Best {result.best_msgdly_ns:,.1f} ns",
+            )
+        ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda v, _pos: f"{v:,.0f}"))
+        ax.grid(True, alpha=0.3)
+        ax.legend(fontsize="small")
+
+    @staticmethod
+    def _lblm_timing_title(result) -> str:
+        """Figure title: what was timed, then the outcome."""
+        park = "" if result.park_position is None else f" parked at {result.park_position} µm"
+        head = f"{result.lblm} timing with {result.wire}{park}"
+        if result.aborted:
+            outcome = f"Stopped: {result.aborted}"
+        elif result.found:
+            kept = "kept" if result.applied else "not kept, MSGDLY restored"
+            outcome = f"Best MSGDLY {result.best_msgdly_ns:,.1f} ns, SNR {result.snr:.1f} ({kept})"
+        else:
+            snr = "" if result.snr is None else f" (SNR {result.snr:.1f})"
+            outcome = f"No signal found{snr}; MSGDLY restored"
+        return f"{head}\n{outcome}"
+
     def plot_trajectory(self, data, wire: str, detector: str):
         """Generate a trajectory plot for wire position and detector counts."""
         traj = np.asarray(data.collection_result.raw_data[wire])

@@ -81,9 +81,9 @@ class LBLMTimingResult(BaseModel):
     park_position: int | None = None
     tmitloss_mean: float | None = None
     tmitloss_sigma: float | None = None
-    gate_start_rbv: float | None = None
-    gate_width_rbv: float | None = None
-    ped_width_rbv: float | None = None
+    gate_start: float | None = None
+    gate_width: float | None = None
+    ped_width: float | None = None
     original_msgdly_ns: float | None = None
     baseline_mean: float | None = None
     baseline_std: float | None = None
@@ -256,9 +256,9 @@ class LBLMTimingMixin:
                 raise LBLMTimingAbort(f"Cannot read {tpr_dev.name} MSGDLY.")
             result.original_msgdly_ns = float(original)
             result.final_msgdly_ns = float(original)
-            result.gate_start_rbv = lblm_dev.gate_start_rbv
-            result.gate_width_rbv = lblm_dev.gate_width_rbv
-            result.ped_width_rbv = lblm_dev.ped_width_rbv
+            result.gate_start = lblm_dev.gate_start
+            result.gate_width = lblm_dev.gate_width
+            result.ped_width = lblm_dev.ped_width
             logger.info(
                 "Timing %s (%s) with %s parked at %d um; %s MSGDLY %.1f ns.",
                 lblm, lblm_pv, wire_name, park, tpr_dev.name, original,
